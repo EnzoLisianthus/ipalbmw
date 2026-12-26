@@ -123,6 +123,10 @@ select{border:1px solid #ab4861;border-radius:8px;padding:5px;background:#300d20
 .omabox .toggle-row{margin:0 0 8px}.omabox:has(:checked){border-color:#ff6b8a;background:#ff4d6d24}
 #omaSummary:not(:empty){margin-top:10px;font-size:.9rem;color:#ffe1e8}
 [hidden]{display:none!important}
+.media-notice{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);z-index:24;background:#210e19e6;color:white;padding:8px 14px;border-radius:10px;font-size:14px;width:max-content;max-width:90%;text-align:center}
+.media-notice:empty{display:none}
+.bg-images img,.bg-images video{transition:opacity .22s linear}
+.bg-images video.active,#countdownScreen.finish-mode .bg-images video.active{filter:none}
 </style><body><div class="container" id="setupScreen" ><button type="button" class="top-return-btn" onclick="resetAll()">모두 지우기</button><span class="local">성인용 · 파일은 기기에서만 재생</span><h1>Countdown💕</h1><p class="subtitle">당신만을 위한 특별한 시간</p><div class="card"><h2>📸 사진·동영상 선택 (최대 50개)</h2><div class="upload-area" id="uploadArea" tabindex="0" role="button"><p>여기를 누르거나 파일을 끌어다 놓으세요<br><small>사진 · JPG / PNG / GIF / WebP<br>동영상 · MP4 / WebM / MOV 등</small></p><input type="file" id="fileInput" multiple="multiple" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.ogv,.3gp,.mkv"></div><div class="count-badge" id="imageCount">0 / 50</div><div role="alert" id="err"></div><div class="preview-grid" id="previewGrid"></div></div><div class="card"><h2>🎭 프리셋 선택</h2><p style="color:#ffb3c1;font-size:.9rem;margin-bottom:12px">프리셋을 고르면 아래 대사 목록이 바뀌어요. <select id="lang" aria-label="대사 언어"><option>한국어</option><option>日本語</option></select></p><div class="main-preset"><button type="button" class="main-preset-btn m" id="btnM" onclick="selectMainPreset('m')">M용</button> <button type="button" class="main-preset-btn s" id="btnS" onclick="selectMainPreset('s')">S용</button></div>
 <div class="omabox">
 <div class="toggle-row"><input type="checkbox" id="omakase"><label for="omakase"><b>🎲 오마카세 모드</b></label></div>
@@ -278,15 +282,80 @@ function shiko(t,finish){
  el.dataset.time=t;box.append(el);position(el,.2,.96);el.classList.add('visible')
  }
 }
+// Keep two stable layers per media type. On iOS, replacing a playing
+// element on every tick can leave the next video without a decoded frame.
+const stage=$('bgImages'), notice=node('div','media-notice');
+notice.setAttribute('role','status');screenEl.append(notice);
+function mediaLayer(video){
+ const el=node(video?'video':'img');
+ if(video){
+  el.defaultMuted=el.muted=el.playsInline=el.loop=true;
+  el.setAttribute('playsinline','');el.setAttribute('muted','');
+  el.preload='auto';
+ }
+ stage.append(el);return el
+}
+const layers={VIDEO:[mediaLayer(true),mediaLayer(true)],IMG:[mediaLayer(false),mediaLayer(false)]};
+function releaseSlides(){
+ for(const el of stage.children){
+  el.pause?.();el.classList.remove('active');el.removeAttribute('src');el.load?.()
+ }
+ notice.textContent='';
+}
+function cancelSlide(q){
+ if(!q?.pending)return;
+ const el=q.pending.el;q.pending=null;el.pause?.()
+}
+function skipSlide(q,el){
+ if(q!==game||q.done)return;
+ q.bad.add(el.src);
+ if(q.pending?.el===el)cancelSlide(q);
+ q.retry=true;notice.textContent='열 수 없는 파일을 건너뜁니다.';q.noteUntil=q.t+2
+}
 function showSlide(slot){
- let bg=$('bgImages'),files=game.files;
- if(!files.length||slot===game.slot)return;
- game.slot=slot;let item=files[slot%files.length];
- if(game.current===item)return;game.current=item;
- while(bg.children.length>1)bg.firstChild.remove();
- let old=bg.lastChild;if(old){old.classList.remove('active');old.pause?.()}
- let el=item.el.cloneNode();el.muted=true;el.playsInline=true;el.loop=true;
- bg.append(el);void el.offsetWidth;el.classList.add('active');el.play?.().catch(()=>{})
+ const q=game;
+ if(q.t>=q.noteUntil){notice.textContent='';q.noteUntil=undefined}
+ if(q.pending){
+  const {el,started}=q.pending;
+  if(q.t-started>5)skipSlide(q,el);
+  else return
+ }
+ if(slot===q.slot&&!q.retry)return;
+ q.slot=slot;q.retry=false;
+ let item;
+ for(let n=0;n<q.files.length;n++){
+  let candidate=q.files[q.cursor++%q.files.length];
+  if(!q.bad.has(candidate.url)&&items.includes(candidate)){item=candidate;break}
+ }
+ if(!item){notice.textContent='재생 가능한 파일이 없어요. 돌아가서 JPG 또는 H.264 MP4로 시도해 주세요.';q.noteUntil=undefined;return}
+ if(q.current===item)return;
+ const pair=layers[item.el.tagName],el=pair.find(e=>e.src===item.url)||pair.find(e=>e!==q.visible);
+ const request=q.pending={el,started:q.t};
+ const valid=()=>game===q&&!q.done&&q.pending===request;
+ function fail(){if(valid())skipSlide(q,el)}
+ function ready(){
+  if(!valid()||q.paused)return;
+  if(q.visible){q.visible.classList.remove('active');q.visible.pause?.()}
+  q.visible=el;q.current=item;q.pending=null;el.classList.add('active');
+  if(!q.noteUntil)notice.textContent=''
+ }
+ if(!q.visible)notice.textContent='파일을 여는 중…';
+ if(el.src!==item.url)el.src=item.url;
+ if(el.tagName==='IMG'){
+  if(el.decode)el.decode().then(ready,()=>el.naturalWidth?ready():fail());
+  else if(el.complete)el.naturalWidth?ready():fail();
+  else{el.onload=ready;el.onerror=fail}
+ }else{
+  el.muted=true;el.playsInline=true;
+  if(el.readyState>=1&&el.currentTime>0)el.currentTime=0;
+  el.play().then(()=>{
+   if(!valid())return;
+   if(el.requestVideoFrameCallback){
+    el.requestVideoFrameCallback(ready);
+    setTimeout(()=>{if(valid()&&el.readyState>=2&&!el.paused)ready()},400)
+   }else ready()
+  },fail)
+ }
 }
 function caption(t,g){
  let a=game.groups[g],slot=Math.floor((t-game.edges[g])/game.pace),id=g+'-'+slot;
@@ -317,21 +386,21 @@ function startCountdown(){
  if(!game)scrollTopBefore=window.scrollY;
  let groups=oma.checked?autoGroups():banks[preset].map(rows=>rows.filter(r=>r.checked).map(label));
  if(!oma.checked&&$('serifRandomToggle').checked)groups.forEach(shuffle);
- game={...timing(),groups,files:$('randomToggle').checked?shuffle(items.slice()):items.slice(),shiko:$('shikoToggle').checked,start:performance.now()};
- $('setupScreen').style.display='none';screenEl.style.display='block';$('endMessage').style.display='none';$('pause').textContent='일시정지';$('bgImages').replaceChildren();
+ game={bad:new Set(),cursor:0,...timing(),groups,files:$('randomToggle').checked?shuffle(items.slice()):items.slice(),shiko:$('shikoToggle').checked,start:performance.now()};
+ $('setupScreen').style.display='none';screenEl.style.display='block';$('endMessage').style.display='none';$('pause').textContent='일시정지';releaseSlides();
  if(sound){audio.loop=true;audio.currentTime=0;audio.play().catch(()=>{})}
  loop()
 }
-function silence(){audio.pause();$('bgImages').querySelectorAll('video').forEach(v=>v.pause())}
+function silence(){if(game?.pending){game.cursor--;game.retry=true;cancelSlide(game)}audio.pause();$('bgImages').querySelectorAll('video').forEach(v=>v.pause())}
 $('pause').onclick=()=>{
  if(!game)return;if(game.done)return startCountdown();
  game.paused=!game.paused;$('pause').textContent=game.paused?'계속하기':'일시정지';
  if(game.paused){cancelAnimationFrame(raf);silence()}
- else{game.start=performance.now()-game.t*1000;if(sound)audio.play().catch(()=>{});$('bgImages').querySelector('video.active')?.play().catch(()=>{});loop()}
+ else{game.start=performance.now()-game.t*1000;if(sound)audio.play().catch(()=>{});const q=game,v=q.visible;if(v?.tagName==='VIDEO')v.play().catch(()=>{if(!q.paused&&q.visible===v)skipSlide(q,v)});loop()}
 };
 function stopCountdown(){
  cancelAnimationFrame(raf);silence();audio.loop=false;game=null;
- $('bgImages').replaceChildren();$('shikoContainer').replaceChildren();screenEl.classList.remove('finish-mode');screenEl.style.display='none';$('setupScreen').style.display='block';window.scrollTo(0,scrollTopBefore)
+ releaseSlides();$('shikoContainer').replaceChildren();screenEl.classList.remove('finish-mode');screenEl.style.display='none';$('setupScreen').style.display='block';window.scrollTo(0,scrollTopBefore)
 }
 document.onkeydown=e=>{if(!game)return;if(e.key==='Escape')stopCountdown();else if(e.code==='Space'){e.preventDefault();if(!e.repeat)$('pause').click()}};
 function resetAll(){
