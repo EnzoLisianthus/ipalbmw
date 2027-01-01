@@ -26,7 +26,7 @@ export function advanceSpring(s, dt, hz, damping) {
   }
 }
 
-export function createTouchLab({THREE, canvas, camera, mesh, body, source, canTouch}) {
+export function createTouchLab({THREE, canvas, camera, mesh, body, source, viewport = ()=>[1,1], canTouch}) {
   const pointers = new Map(), patches = [];
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const delta = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -70,9 +70,14 @@ export function createTouchLab({THREE, canvas, camera, mesh, body, source, canTo
   function pick(e) {
     if (!enabled || !canTouch() || !mesh.visible || !mesh.material) return null;
     const rect = canvas.getBoundingClientRect();
-    ndc.set(2 * (e.clientX - rect.left) / rect.width - 1, 1 - 2 * (e.clientY - rect.top) / rect.height);
+    const [fx,fy] = viewport() || [1,1];
+    const w=rect.width*fx,h=rect.height*fy;
+    const dx=e.clientX-rect.left,dy=e.clientY-rect.top;
+    if(dx<0||dy<0||dx>w||dy>h||w<=0||h<=0)return null;
+    ndc.set(2*dx/w-1,1-2*dy/h);
     mesh.updateWorldMatrix(true, false);
     mesh.geometry.computeBoundingSphere();
+    if(mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(mesh, false)[0];
     if (!hit?.face) return null;
@@ -136,7 +141,7 @@ export function createTouchLab({THREE, canvas, camera, mesh, body, source, canTo
     up.setFromMatrixColumn(camera.matrixWorld,1).normalize();
     const rect = canvas.getBoundingClientRect();
     const distance = Math.max(.1, camera.position.distanceTo(delta.fromArray(body.P,3*s.anchor)));
-    const mpp = 2 * Math.tan(camera.fov * Math.PI / 360) * distance / Math.max(rect.height,1);
+    const mpp = 2 * Math.tan(camera.fov * Math.PI / 360) * distance / Math.max(rect.height*(viewport()?.[1]||1),1);
     const dx = (e.clientX-s.px)*mpp, dy = (s.py-e.clientY)*mpp;
     delta.copy(right).multiplyScalar(dx).addScaledVector(up,dy);
     s.v.addScaledVector(delta,DRAG_GAIN).clampLength(0,2);
