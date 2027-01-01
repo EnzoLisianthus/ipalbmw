@@ -25,7 +25,10 @@ export function buildCoveredMask(data, geometry, size, flipY){
   const {bUv:uv,bTuck:tuck,bEdge:edge}=data;
   const idx=geometry.index.array;
   const paths=Array.from({length:16},()=>new Path2D());
-  const weight=Float32Array.from(edge,(e,i)=>tuck[i]?smooth((e-6)/21):0);
+  // bEdge records the deep garment interior, but can be zero at the
+  // upper torso even when a real garment tuck exists. Include the actual
+  // tuck displacement and feather it before rasterization.
+  const weight=Float32Array.from(edge,(e,i)=>tuck[i]?Math.max(smooth((e-6)/21),.78*smooth((tuck[i]-35)/300)):0);
   const xy=i=>[uv[2*i]/65535*size,(flipY?1-uv[2*i+1]/65535:uv[2*i+1]/65535)*size];
   for(const group of geometry.groups){
     if(group.materialIndex!==0)continue;

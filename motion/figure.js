@@ -131,7 +131,7 @@ export function createFigure(THREE, data, geometry, farGroups, originals) {
         float rim=pow(1.-max(dot(n,v),0.),3.)*max(n.x,0.);
         vec3 skin=texture2D(uSkinMap,vSkinUV).rgb;
         float openness=mix(.82,1.,relief.b);
-        vec3 color=skin*(.48+.43*bands+.20*fill)*openness;
+        vec3 color=skin*(.68+.28*bands+.12*fill)*openness;
         color+=skin*.09*rim;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>

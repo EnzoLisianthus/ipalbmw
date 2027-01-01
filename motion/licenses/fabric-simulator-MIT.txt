@@ -1,0 +1,28 @@
+MIT License
+
+Copyright (c) 2027 AiDeNier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Mannequin attribution: SiroinoSotai v1.0 by Siroino Works, CC0 1.0 Universal.
+https://booth.pm/ja/items/8268676
+https://creativecommons.org/publicdomain/zero/1.0/
+https://github.com/gmmsys/Fabric-Simulator/blob/main/THIRD_PARTY_NOTICES.md
+Adapted mannequin geometry source: assets/body.js (blob acb268451293eae072b638a5977ea4a582fffefa).
+Derived contour offsets only; no original garment, motion, or simulator code is incorporated.
