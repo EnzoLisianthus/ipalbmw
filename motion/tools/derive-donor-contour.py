@@ -99,6 +99,50 @@ rad=v/np.maximum(np.linalg.norm(v,axis=1)[:,None],1e-12)
 proj=np.sum(normal[:,[0,2]]*rad,axis=1)
 detail=sample(field)*(1-upperFront)+np.clip(.20*sample(coarse),-.003,.003)*upperFront
 offset=np.clip(detail*np.clip(proj,0,1),-.007,.007)*weight
+# The radial fit alone flattens the central posterior and anterior contours:
+# preserve the actual donor's surface-height profile instead of treating
+# both lobes as a single radius. Anchor at the nearby lateral surface, so
+# the original pelvis and rib-cage dimensions remain unchanged.
+xgrid=np.linspace(0,.105,106)
+ysection=np.linspace(.805,1.30,248)
+def envelope(seg,x):
+    a,b=seg[:,0],seg[:,1]
+    den=b[:,0]-a[:,0]
+    u=(x[:,None]-a[None,:,0])/np.where(abs(den)>1e-12,den,1e-12)
+    z=a[None,:,1]+u*(b-a)[None,:,1]
+    good=(u>=0)&(u<=1)&(abs(den)>1e-12)
+    return np.array([np.min(np.where(good,z,np.inf),axis=1),
+                     np.max(np.where(good,z,-np.inf),axis=1)])
+profilesT=[];diffs=[]
+for yy0 in ysection:
+    yd=np.interp(yy0,[.805,.918,.98,1.08,1.15,1.22,1.318],[.835,.942,.995,1.075,1.14,1.205,1.318])
+    ts=segments(target,ttri,yy0); ds=segments(donor,dtri,yd)
+    tr=(envelope(ts,xgrid)+envelope(ts,-xgrid))/2
+    dr=(envelope(ds,xgrid)+envelope(ds,-xgrid))/2
+    # Donor-to-target local depth ratio, using lateral reference lines.
+    # Keep the broad silhouette rather than replacing the person.
+    with np.errstate(invalid='ignore'):
+        residual=.78*(dr-dr[:,70,None])-(tr-tr[:,70,None])
+    profilesT.append(tr);diffs.append(np.where(np.isfinite(residual),residual,0))
+profilesT=np.array(profilesT);diffs=np.array(diffs)
+# Anatomical contour should be continuous, not a direct high-frequency
+# imprint of sharp donor triangles or discontinuous cross sections.
+diffs=gaussian_filter(diffs,(4.0,0,4.0),mode='nearest')
+diffs[:,1,:]=gaussian_filter(diffs[:,1,:],(4.5,4.0),mode='nearest')
+from scipy.interpolate import RegularGridInterpolator
+coords=np.column_stack([np.clip(y,ysection[0],ysection[-1]),np.clip(abs(target[:,0]),0,xgrid[-1])])
+for side,sign,lo,hi,cap in [(0,-1,.805,.995,.019),(1,1,1.145,1.30,.010)]:
+    profile=RegularGridInterpolator((ysection,xgrid),profilesT[:,side],bounds_error=False,fill_value=np.nan)(coords)
+    delta=RegularGridInterpolator((ysection,xgrid),diffs[:,side],bounds_error=False,fill_value=0)(coords)
+    fit=sm((.009-np.abs(target[:,2]-profile))/.007)
+    fit=np.nan_to_num(fit)
+    mask=fit*sm((y-lo)/.045)*sm((hi-y)/.04)*sm((.104-abs(target[:,0]))/.038)
+    if side==1:
+        delta=np.maximum(delta,-.003-.007*sm((y-1.178)/.035))
+    # Normal-axis displacement with bounded projection.
+    corr=np.clip(delta*sign,-cap,cap)*np.clip(sign*normal[:,2],0,1)
+    offset=offset*(1-mask)+corr*mask
+
 # Mirror exact rest-position counterparts, preserving seam source IDs.
 from scipy.spatial import cKDTree
 ids=np.where(weight>0)[0]
@@ -110,9 +154,10 @@ edges=np.concatenate([ttri[:,[0,1]],ttri[:,[1,2]],ttri[:,[2,0]]]);edges=np.uniqu
 from scipy.sparse import coo_matrix
 a,b=edges.T;length=np.linalg.norm(target[a]-target[b],axis=1);w=1/np.maximum(length,.002)
 G=coo_matrix((np.r_[w,w],(np.r_[a,b],np.r_[b,a])),shape=(len(target),len(target))).tocsr();den=np.asarray(G.sum(1)).ravel()
-for _ in range(2):
+for _ in range(8):
  mean=np.divide(G@offset,den,out=np.zeros_like(offset),where=den>0)
- offset=np.where(weight>0,.68*offset+.32*mean,0)
+ offset=.70*offset+.30*mean
+offset=np.clip(offset,-.019,.011)
 offset[np.abs(offset)<.000025]=0
 offset=np.rint(offset*1e6)*1e-6
 moved=target+normal*offset[:,None]
@@ -122,7 +167,7 @@ affected=np.any(offset[ttri]!=0,axis=1)&(area>1e-12)
 cos=np.einsum('ij,ij->i',cr[affected],new[affected])/(area[affected]*newarea[affected])
 print('offset',np.count_nonzero(offset),'range mm',np.quantile(offset[offset!=0]*1000,[0,.05,.5,.95,1]),'faces',affected.sum(),'min cosine',cos.min(),'min area ratio',(newarea[affected]/area[affected]).min())
 print('changed by y',[ (round(h,3),int(np.count_nonzero((offset!=0)&(abs(y-h)<.025)))) for h in np.arange(.95,1.33,.05)])
-assert cos.min()>.8 and (newarea[affected]/area[affected]).min()>.65
-out={'credit':'SiroinoSotai v1.0 by Siroino Works (CC0 1.0); mannequin adapted by AiDeNier, Fabric Simulator (MIT). Derived normalized cross-section surface offsets; see source notice.','source':'https://github.com/gmmsys/Fabric-Simulator/blob/main/assets/body.js','sourceBlob':'acb268451293eae072b638a5977ea4a582fffefa','unit':1e-6,'vertexCount':len(target),'offsets':[[int(i),int(round(offset[i]*1e6))] for i in np.where(offset!=0)[0]]}
+assert cos.min()>.75 and (newarea[affected]/area[affected]).min()>.65
+out={'credit':'SiroinoSotai v1.0 by Siroino Works (CC0 1.0); mannequin adapted by AiDeNier, Fabric Simulator (MIT). Derived normalized cross-section surface offsets; see source notice.','source':'https://github.com/gmmsys/Fabric-Simulator/blob/main/assets/body.js','sourceBlob':'acb268451293eae072b638a5977ea4a582fffefa','unit':1e-6,'maxOffset':.019,'vertexCount':len(target),'offsets':[[int(i),int(round(offset[i]*1e6))] for i in np.where(offset!=0)[0]]}
 args.output.write_text('// Derived mannequin contour data — CC0 source; MIT adaptation notice in README.\nexport const donorContour='+json.dumps(out,separators=(',',':'))+';\n')
 

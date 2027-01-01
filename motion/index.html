@@ -149,7 +149,7 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <button id="shader-toggle" type="button" aria-pressed="false">Force shader off</button>
 <button id="tone-reset" type="button">Reset light</button></div>
 <div class="tone-sliders">
-<label class="appearance-range" for="light-exposure"><span>Brightness</span><input id="light-exposure" type="range" min=".70" max="1.85" step=".01" value="1.14"><output id="light-exposure-value">114%</output></label>
+<label class="appearance-range" for="light-exposure"><span>Brightness</span><input id="light-exposure" type="range" min=".70" max="1.85" step=".01" value="1.00"><output id="light-exposure-value">100%</output></label>
 <label class="appearance-range" for="light-contrast"><span>Contrast</span><input id="light-contrast" type="range" min="50" max="160" step="1" value="100"><output id="light-contrast-value">100%</output></label></div>
 </fieldset>
 <fieldset><legend>Body</legend><div id="soft"><button id="soft-more" aria-expanded="false" aria-controls="parts"><span class="wide">Set each part</span><span class="slim">Parts</span></button><div id="parts" hidden></div></div></fieldset>
@@ -186,5 +186,5 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <script>
 function halt(text){const e=document.getElementById("halt"),p=document.createElement("p"),b=document.createElement("button");e.hidden&&(p.textContent=text,b.textContent="Try again",b.onclick=()=>location.reload(),e.replaceChildren(p,b),e.hidden=!1,document.getElementById("msg").textContent=document.getElementById("wait").textContent="")}(!HTMLScriptElement.supports?.("importmap")||!window.DecompressionStream)&&halt("This page needs a newer browser: Safari 16.4, Chrome 103 or Firefox 113, or later.");</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="app.js?v=donor-studio1" onerror="halt('Could not load the page. Check the connection.')"></script>
+<script type="module" src="app.js?v=poster-studio2" onerror="halt('Could not load the page. Check the connection.')"></script>
 </body></html>

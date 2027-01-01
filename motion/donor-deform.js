@@ -1,13 +1,13 @@
 // Garment-independent donor shape correction applied only to the freshly
 // gathered high-resolution render arrays. No replacement geometry or GPU
 // attributes; the source pose, skeleton, mesh topology and physics stay intact.
-import {donorContour} from "./donor-contour.js?v=1";
+import {donorContour} from "./donor-contour.js?v=2";
 export function createDonorDeformer(data,index){
   const src=data.bSrc,vCount=data.rest.length/3;
   if(vCount!==donorContour.vertexCount)throw Error("Donor contour asset mismatch");
   const offsets=new Float32Array(vCount);
   for(const [i,n] of donorContour.offsets){
-    if(!Number.isInteger(i)||i<0||i>=vCount||!Number.isFinite(n)||Math.abs(n*donorContour.unit)>.00701)throw Error("Invalid donor offset");
+    if(!Number.isInteger(i)||i<0||i>=vCount||!Number.isFinite(n)||Math.abs(n*donorContour.unit)>donorContour.maxOffset+1e-6)throw Error("Invalid donor offset");
     offsets[i]=n*donorContour.unit;
   }
   const moved=[],affected=new Uint8Array(vCount);
