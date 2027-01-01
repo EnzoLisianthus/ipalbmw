@@ -12,6 +12,10 @@ Open http://127.0.0.1:8000/#still (stationary startup), or http://127.0.0.1:8000
 
 The parent repository's existing index.html is untouched. This experiment is independently served at /motion/.
 
+## Appearance
+
+The Body section includes a clothing visibility switch and the Light exposure slider. The default studio lighting uses a brighter environment fill and softer key shadows. The original skin/cloth rendering is retained; switching garments off also disables the garment shadow and coverage treatment. The original view defaults to clothes on.
+
 ## Touch Lab
 
 On desktop, use **Touch on** in the Body section. On mobile, open the **Body** tab first. Drag or press a point on the skin mesh to excite a locally weighted damped spring. Release it to let the deformation settle. Up to four finger contacts can act independently. Frequency, radius, and damping can be adjusted; Reset clears contact state. Turn Touch off to restore the original drag/orbit behaviour. Touch Lab uses the high-resolution skin mesh while active.

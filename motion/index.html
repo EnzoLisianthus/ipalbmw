@@ -4,7 +4,7 @@ Terms of use: https://human-in-motion.ai/terms.html
 You may not copy, change, re-upload or sell our parts of the page: the code, the 3D body, the clothes, the hair, the pictures and the motion data. You may not take them out of the page to use them in another product, or to train an AI model, and you may not remove the credits or the license notes.
 Parts made by others keep their own licenses, and those licenses win over these terms: see Credits on the page and licenses/. The muscle and bone shapes and the soft body data are CC BY-SA 4.0: licenses/muscles-and-bones.txt -->
 <html lang="en"><head><meta charset="utf-8">
-<meta name="build" content="9bffa0b-touch-lab">
+<meta name="build" content="9bffa0b-touch-lab-appearance">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Human in Motion · Touch Lab</title>
@@ -116,6 +116,11 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 @media(pointer:coarse){:root,.day{--glass:#cbc6c8e6}.inside{--glass:#20242ae6}:root,#bar{--blur:none}}
 #credits{font-size:13px;line-height:1.5}#terms,#credits summary{height:44px;box-sizing:border-box;width:calc(50% - 4px);display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:99px;background:var(--chip);color:var(--ink);font-size:14px;text-decoration:none;cursor:pointer}#credits summary{margin-bottom:12px}#terms{flex:none;align-self:flex-end;margin-bottom:-60px;z-index:1}@media(max-width:940px){#terms{width:max-content;height:44px;margin:-6px 0 0;border:0;background:none;text-decoration:underline}}#credits summary::after{content:"";width:7px;height:7px;margin:-4px 4px 0 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s}#credits[open] summary::after{margin-top:4px;transform:rotate(225deg)}#credits p{margin:0 0 8px;overflow-wrap:anywhere}#credits a{color:inherit}#credits h2{margin:0 0 8px;font-size:14px}#credits ul{margin:0 0 8px;padding-left:16px}#credits li{margin-bottom:6px;overflow-wrap:anywhere}
 
+#appearance-lab{margin-top:4px;padding-bottom:6px}
+#appearance-lab .appearance-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#appearance-lab .appearance-range{display:grid;flex:1;min-width:166px;grid-template-columns:auto minmax(65px,1fr) 40px;align-items:center;gap:6px;font-size:12px;margin:0}
+#appearance-lab .appearance-range input{width:100%;min-width:65px}
+#cloth-toggle[aria-pressed="true"]{background:#176a72!important;color:#fff!important}
 #touch-lab{margin-top:5px;border-top:1px solid #8884;padding-top:8px}
 #touch-lab .touch-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #touch-lab .touch-range{display:grid;grid-template-columns:minmax(66px,auto) minmax(65px,1fr) 48px;align-items:center;gap:6px;font-size:12px}
@@ -135,6 +140,10 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <fieldset><legend>Camera</legend><div class="g" id="cam"></div><div class="g" id="view"></div><div class="g" id="close" role="group" aria-label="Close up"></div></fieldset>
 </div>
 <div class="pane" id="pane-soft">
+<fieldset id="appearance-lab"><legend>Appearance</legend>
+<div class="appearance-controls"><button id="cloth-toggle" type="button" aria-pressed="true">Clothes on</button>
+<label class="appearance-range"><span>Light</span><input id="light-exposure" type="range" min=".70" max="1.85" step=".01" value="1.14"><output id="light-exposure-value">114%</output></label></div>
+</fieldset>
 <fieldset><legend>Body</legend><div id="soft"><button id="soft-more" aria-expanded="false" aria-controls="parts"><span class="wide">Set each part</span><span class="slim">Parts</span></button><div id="parts" hidden></div></div></fieldset>
 <fieldset id="touch-lab"><legend>Touch Lab</legend>
 <div class="touch-controls"><button id="touch-toggle" type="button" aria-pressed="false">Touch off</button><button id="touch-reset" type="button">Reset</button></div>
@@ -169,5 +178,5 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <script>
 function halt(text){const e=document.getElementById("halt"),p=document.createElement("p"),b=document.createElement("button");e.hidden&&(p.textContent=text,b.textContent="Try again",b.onclick=()=>location.reload(),e.replaceChildren(p,b),e.hidden=!1,document.getElementById("msg").textContent=document.getElementById("wait").textContent="")}(!HTMLScriptElement.supports?.("importmap")||!window.DecompressionStream)&&halt("This page needs a newer browser: Safari 16.4, Chrome 103 or Firefox 113, or later.");</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="app.js" onerror="halt('Could not load the page. Check the connection.')"></script>
+<script type="module" src="app.js?v=appearance1" onerror="halt('Could not load the page. Check the connection.')"></script>
 </body></html>
