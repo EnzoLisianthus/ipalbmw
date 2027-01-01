@@ -1,4 +1,4 @@
-import {posterStudioGLSL} from "./poster-studio.js?v=2";
+import {posterStudioGLSL} from "./poster-studio.js?v=3";
 // Index repair for the archived rig. No replacement vertex positions or skin weights.
 // Resolve UV splits per face, preserving the existing body texture atlas.
 export function completeSurface({rest, bSrc, bIdx, bUv, bodyFar, tri}) {
@@ -127,7 +127,7 @@ export function createFigure(THREE, data, geometry, farGroups, originals) {
           n=normalize(n+(t*slopes.x+bt*slopes.y)*inversesqrt(mag));
         }
         vec3 skin=texture2D(uSkinMap,vSkinUV).rgb;
-        vec3 color=posterStudio(skin,normalize(n*mat3(viewMatrix)),relief.b,0.);
+        vec3 color=1.40*posterStudio(skin,normalize(n*mat3(viewMatrix)),relief.b,0.);
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

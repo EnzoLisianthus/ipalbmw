@@ -1,15 +1,17 @@
 // Garment-independent donor shape correction applied only to the freshly
 // gathered high-resolution render arrays. No replacement geometry or GPU
 // attributes; the source pose, skeleton, mesh topology and physics stay intact.
-import {donorContour} from "./donor-contour.js?v=2";
+import {donorContour} from "./donor-contour.js?v=3";
 export function createDonorDeformer(data,index){
   const src=data.bSrc,vCount=data.rest.length/3;
-  if(vCount!==donorContour.vertexCount)throw Error("Donor contour asset mismatch");
+  if(donorContour.mode!=="skinned-z" || vCount!==donorContour.vertexCount)throw Error("Donor contour asset mismatch");
   const offsets=new Float32Array(vCount);
   for(const [i,n] of donorContour.offsets){
     if(!Number.isInteger(i)||i<0||i>=vCount||!Number.isFinite(n)||Math.abs(n*donorContour.unit)>donorContour.maxOffset+1e-6)throw Error("Invalid donor offset");
     offsets[i]=n*donorContour.unit;
   }
+  const {skinI,skinW}=data;
+  if(skinI.length!==5*vCount||skinW.length!==skinI.length)throw Error("Donor skin weight mismatch");
   const moved=[],affected=new Uint8Array(vCount);
   for(let i=0;i<src.length;i++)if(offsets[src[i]])moved.push(i);
   for(let i=0;i<index.length;i+=3){
@@ -37,7 +39,7 @@ export function createDonorDeformer(data,index){
   }
   // Must be called after the WASM gather, not repeatedly on an already
   // corrected frame. Only render-output buffers, never body.P or body.N.
-  return function apply(p,n){
+  return function apply(p,n,matrices=null){
     if(p.length!==3*src.length||n.length!==p.length)return false;
     // Reject an incomplete or invalid gather before modifying anything.
     for(const i of moved){
@@ -46,8 +48,18 @@ export function createDonorDeformer(data,index){
     }
     sum(before,p);
     for(const i of moved){
-      const j=3*i,d=offsets[src[i]];
-      p[j]+=d*n[j];p[j+1]+=d*n[j+1];p[j+2]+=d*n[j+2];
+      const j=3*i,v=src[i],d=offsets[v];
+      let x=0,y=0,z=1;
+      if(matrices){
+        x=0;y=0;z=0;let sum=0;
+        for(let k=5*v;k<5*v+5;k++){
+          const at=12*skinI[k],w=skinW[k]/65535;
+          if(!w||at+10>=matrices.length)continue;
+          x+=w*matrices[at+2];y+=w*matrices[at+6];z+=w*matrices[at+10];sum+=w;
+        }
+        if(sum>1e-8){x/=sum;y/=sum;z/=sum;}else{x=0;y=0;z=1;}
+      }
+      p[j]+=d*x;p[j+1]+=d*y;p[j+2]+=d*z;
     }
     sum(after,p);
     for(const i of normalVerts){
