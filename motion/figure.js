@@ -67,7 +67,7 @@ export function createFigure(THREE, data, geometry, farGroups, originals) {
   const indices = completeSurface({...data, bIdx:geometry.index.array});
   function surface(index, groups) {
     const g = new THREE.BufferGeometry();
-    g.attributes = geometry.attributes;
+    g.attributes = {...geometry.attributes};
     g.setIndex(new THREE.BufferAttribute(index,1));
     // Only the body group has collapsed faces. Preserve the original hand and
     // foot index ranges, then draw the appended repair as part of the body.
