@@ -1,10 +1,36 @@
 // Index repair for the archived rig. No replacement vertex positions or skin weights.
-// Resolve UV splits by source ID; the illustrated surface has no texture seams.
-export function completeSurface({rest, bSrc, bIdx, bodyFar, tri}) {
+// Resolve UV splits per face, preserving the existing body texture atlas.
+export function completeSurface({rest, bSrc, bIdx, bUv, bodyFar, tri}) {
   const n = rest.length / 3;
   if (!Number.isSafeInteger(n ** 3)) throw Error("Unsupported vertex count");
-  const renderId = new Int32Array(n).fill(-1);
-  bSrc.forEach((v, i) => { renderId[v] = i; });
+  if (!bUv || bUv.length !== 2*bSrc.length) throw Error("Missing body UVs");
+  const renderIds = new Map();
+  bSrc.forEach((v, i) => {
+    let list=renderIds.get(v);
+    if (!list) renderIds.set(v,list=[]);
+    list.push(i);
+  });
+  // Source vertices can have multiple atlas coordinates at a seam.
+  // Select a non-degenerate triangle with the smallest UV edge span,
+  // instead of arbitrarily using the last duplicate of each vertex.
+  function uvDistance2(a,b) {
+    return (bUv[2*a]-bUv[2*b])**2+(bUv[2*a+1]-bUv[2*b+1])**2;
+  }
+  function chooseFace(a,b,c) {
+    let best=null, bestMax=Infinity, bestSum=Infinity;
+    for (const i of renderIds.get(a)) for (const j of renderIds.get(b)) for (const k of renderIds.get(c)) {
+      const area=(bUv[2*j]-bUv[2*i])*(bUv[2*k+1]-bUv[2*i+1])-
+                 (bUv[2*j+1]-bUv[2*i+1])*(bUv[2*k]-bUv[2*i]);
+      if (!area) continue;
+      const ab=uvDistance2(i,j),bc=uvDistance2(j,k),ca=uvDistance2(k,i);
+      const max=Math.max(ab,bc,ca),sum=ab+bc+ca;
+      if (max<bestMax || (max===bestMax && sum<bestSum)) {
+        best=[i,j,k]; bestMax=max; bestSum=sum;
+      }
+    }
+    if (!best) throw Error("Restored face has no valid atlas coordinates");
+    return best;
+  }
   function key(a,b,c) {
     const lo = Math.min(a,b,c), hi = Math.max(a,b,c);
     return (lo*n + (a+b+c-lo-hi))*n + hi;
@@ -20,8 +46,8 @@ export function completeSurface({rest, bSrc, bIdx, bodyFar, tri}) {
   const recovered = [];
   for (let i=0; i<tri.length; i+=3) {
     const a=tri[i], b=tri[i+1], c=tri[i+2];
-    if (renderId[a]<0 || renderId[b]<0 || renderId[c]<0) continue;
-    if (!seen.has(key(a,b,c))) recovered.push(renderId[a],renderId[b],renderId[c]);
+    if (!renderIds.has(a) || !renderIds.has(b) || !renderIds.has(c)) continue;
+    if (!seen.has(key(a,b,c))) recovered.push(...chooseFace(a,b,c));
   }
   // Reject a mismatched asset build instead of drawing unverified patches.
   if (recovered.length!==6336 || base.length+recovered.length!==bIdx.length)
@@ -31,7 +57,8 @@ export function completeSurface({rest, bSrc, bIdx, bodyFar, tri}) {
     const a=bodyFar[i], b=bodyFar[i+1], c=bodyFar[i+2];
     if (a!==b && b!==c && a!==c) far.push(a,b,c);
   }
-  // The near and far shells have the same three boundary loops.
+  // Keep the original far index set available, but the uncovered renderer
+  // uses the complete high-resolution shell at all distances.
   return {near:Uint32Array.from(base.concat(recovered)),far:Uint32Array.from(far.concat(recovered))};
 }
 
