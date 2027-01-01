@@ -74,8 +74,7 @@ export function applySkinDetail(pixels,width,height,mask,size){
   return changed;
 }
 
-export function createCoveredSkinDetail(THREE,source,data,geometry){
-  const image=source.image;
+export function createCoveredSkinDetail(THREE,source,data,geometry,image=source.image){
   const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
   if(!width||!height)throw Error("Body texture not ready");
   const size=Math.min(1024,width,height);
@@ -96,4 +95,16 @@ export function createCoveredSkinDetail(THREE,source,data,geometry){
   map.name="Covered surface diffuse detail";
   map.needsUpdate=true;
   return map;
+}
+
+// The archive disposes the CPU image from its GPU-backed Texture on upload.
+// A newly decoded temporary texture is owned here and never sent to WebGL.
+export async function loadCoveredSkinDetail(THREE,loader,source,data,geometry){
+  const decoded=await loader.loadAsync(source.name);
+  try{
+    if(decoded.flipY!==source.flipY)throw Error("Body texture orientation changed");
+    return createCoveredSkinDetail(THREE,source,data,geometry,decoded.image);
+  }finally{
+    decoded.dispose();
+  }
 }
