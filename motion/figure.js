@@ -35,13 +35,23 @@ export function completeSurface({rest, bSrc, bIdx, bodyFar, tri}) {
   return {near:Uint32Array.from(base.concat(recovered)),far:Uint32Array.from(far.concat(recovered))};
 }
 
-export function createFigure(THREE, data, geometry) {
+export function createFigure(THREE, data, geometry, farGroups, originals) {
   // The original loader adds seam triangles where the head joins the neck.
   const indices = completeSurface({...data, bIdx:geometry.index.array});
-  function surface(index) {
+  function surface(index, groups) {
     const g = new THREE.BufferGeometry();
     g.attributes = geometry.attributes;
     g.setIndex(new THREE.BufferAttribute(index,1));
+    // Only the body group has collapsed faces. Preserve the original hand and
+    // foot index ranges, then draw the appended repair as part of the body.
+    const end=index.length-6336;
+    let offset=end-groups.slice(1).reduce((sum,[,count])=>sum+count,0);
+    g.addGroup(0,offset,groups[0][0]);
+    for (const [slot,count] of groups.slice(1)) {
+      g.addGroup(offset,count,slot);
+      offset+=count;
+    }
+    g.addGroup(end,index.length-end,groups[0][0]);
     return g;
   }
   const material = new THREE.ShaderMaterial({
@@ -73,18 +83,9 @@ export function createFigure(THREE, data, geometry) {
         #include <colorspace_fragment>
       }`
   });
-  const originals = new WeakMap();
   return {
-    near:surface(indices.near), far:surface(indices.far), material,
-    shade(mesh, enabled) {
-      if (!mesh || !mesh.isMesh) return;
-      if (enabled) {
-        if (!originals.has(mesh)) originals.set(mesh,mesh.material);
-        mesh.material=material;
-      } else if (originals.has(mesh)) {
-        mesh.material=originals.get(mesh);
-        originals.delete(mesh);
-      }
-    }
+    near:surface(indices.near,geometry.groups.map(g=>[g.materialIndex,g.count])),
+    far:surface(indices.far,farGroups),
+    material:[material,...originals.slice(1)]
   };
 }
