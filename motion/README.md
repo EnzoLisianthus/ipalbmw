@@ -16,7 +16,7 @@ The parent repository's existing index.html is untouched. This experiment is ind
 
 Body has independent Brightness (exposure 70–185%) and Contrast (50–160%) controls. Reset light restores 114% and 100% respectively. Contrast is applied only to the WebGL canvas.
 
-Clothes defaults to on. The face, ears, hands and feet retain their original materials in both states. With Clothes off, only the body material group uses the existing illustrated shader. The body reuses the simulated vertex positions and normals. For this build, 2,112 collapsed triangles are replaced with corresponding faces from the physics surface. Both near and distant rendering use the same restored faces and the full vertex simulation stays active while the garment is off. The original clothed model and data files are preserved.
+Clothes defaults to on. Force shader defaults to off and independently selects the existing illustrated body shader when on, or the original body material when off. Changing clothing visibility does not change this selection. The face, ears, hands and feet retain their original materials in all four combinations. The body reuses the simulated vertex positions and normals. For this build, 2,112 collapsed triangles are replaced with corresponding faces from the physics surface. Both near and distant rendering use the same restored faces and the full vertex simulation stays active while the garment is off. The original clothed model and data files are preserved.
 
 ## Touch Lab
 

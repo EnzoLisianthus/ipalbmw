@@ -117,14 +117,14 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 #credits{font-size:13px;line-height:1.5}#terms,#credits summary{height:44px;box-sizing:border-box;width:calc(50% - 4px);display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:99px;background:var(--chip);color:var(--ink);font-size:14px;text-decoration:none;cursor:pointer}#credits summary{margin-bottom:12px}#terms{flex:none;align-self:flex-end;margin-bottom:-60px;z-index:1}@media(max-width:940px){#terms{width:max-content;height:44px;margin:-6px 0 0;border:0;background:none;text-decoration:underline}}#credits summary::after{content:"";width:7px;height:7px;margin:-4px 4px 0 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s}#credits[open] summary::after{margin-top:4px;transform:rotate(225deg)}#credits p{margin:0 0 8px;overflow-wrap:anywhere}#credits a{color:inherit}#credits h2{margin:0 0 8px;font-size:14px}#credits ul{margin:0 0 8px;padding-left:16px}#credits li{margin-bottom:6px;overflow-wrap:anywhere}
 
 #appearance-lab{margin-top:4px;padding-bottom:6px}
-#appearance-lab .appearance-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
+#appearance-lab .appearance-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
 #appearance-lab .tone-sliders{display:grid;gap:2px}
 #appearance-lab output{text-align:right;font-variant-numeric:tabular-nums}
 #appearance-lab button{padding:5px 12px;min-height:34px}
 #appearance-lab #tone-reset{font-size:12px}
 #appearance-lab .appearance-range{display:grid;flex:1;min-width:166px;grid-template-columns:66px minmax(65px,1fr) 40px;align-items:center;gap:6px;font-size:12px;margin:0;min-height:26px}
 #appearance-lab .appearance-range input{width:100%;min-width:65px}
-#cloth-toggle[aria-pressed="true"]{background:#176a72!important;color:#fff!important}
+#cloth-toggle[aria-pressed="true"],#shader-toggle[aria-pressed="true"]{background:#176a72!important;color:#fff!important}
 #touch-lab{margin-top:5px;border-top:1px solid #8884;padding-top:8px}
 #touch-lab .touch-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #touch-lab .touch-range{display:grid;grid-template-columns:minmax(66px,auto) minmax(65px,1fr) 48px;align-items:center;gap:6px;font-size:12px}
@@ -146,6 +146,7 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <div class="pane" id="pane-soft">
 <fieldset id="appearance-lab"><legend>Appearance</legend>
 <div class="appearance-controls"><button id="cloth-toggle" type="button" aria-pressed="true">Clothes on</button>
+<button id="shader-toggle" type="button" aria-pressed="false">Force shader off</button>
 <button id="tone-reset" type="button">Reset light</button></div>
 <div class="tone-sliders">
 <label class="appearance-range" for="light-exposure"><span>Brightness</span><input id="light-exposure" type="range" min=".70" max="1.85" step=".01" value="1.14"><output id="light-exposure-value">114%</output></label>
@@ -185,5 +186,5 @@ body{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 <script>
 function halt(text){const e=document.getElementById("halt"),p=document.createElement("p"),b=document.createElement("button");e.hidden&&(p.textContent=text,b.textContent="Try again",b.onclick=()=>location.reload(),e.replaceChildren(p,b),e.hidden=!1,document.getElementById("msg").textContent=document.getElementById("wait").textContent="")}(!HTMLScriptElement.supports?.("importmap")||!window.DecompressionStream)&&halt("This page needs a newer browser: Safari 16.4, Chrome 103 or Firefox 113, or later.");</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="app.js?v=parts1" onerror="halt('Could not load the page. Check the connection.')"></script>
+<script type="module" src="app.js?v=shader-toggle1" onerror="halt('Could not load the page. Check the connection.')"></script>
 </body></html>
