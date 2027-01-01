@@ -1,4 +1,3 @@
-import {createContourDeformer} from "./contour-deform.js?v=1";
 // Index repair for the archived rig. No replacement vertex positions or skin weights.
 // Resolve UV splits per face, preserving the existing body texture atlas.
 export function completeSurface({rest, bSrc, bIdx, bUv, bodyFar, tri}) {
@@ -66,25 +65,28 @@ export function completeSurface({rest, bSrc, bIdx, bUv, bodyFar, tri}) {
 export function createFigure(THREE, data, geometry, farGroups, originals) {
   // The original loader adds seam triangles where the head joins the neck.
   const indices = completeSurface({...data, bIdx:geometry.index.array});
-  function surface(index, groups) {
-    const g = new THREE.BufferGeometry();
-    g.attributes = {...geometry.attributes};
-    g.setIndex(new THREE.BufferAttribute(index,1));
-    // Only the body group has collapsed faces. Preserve the original hand and
-    // foot index ranges, then draw the appended repair as part of the body.
-    const end=index.length-6336;
-    let offset=end-groups.slice(1).reduce((sum,[,count])=>sum+count,0);
-    g.addGroup(0,offset,groups[0][0]);
-    for (const [slot,count] of groups.slice(1)) {
-      g.addGroup(offset,count,slot);
-      offset+=count;
-    }
-    g.addGroup(end,index.length-end,groups[0][0]);
-    return g;
+  // Keep the original draw order and material ranges. Only replace collapsed
+  // slots in the body group, so the actual renderer can retain g0 and its
+  // original live WASM-backed position/normal BufferAttributes.
+  const stableIndex=geometry.index.array.slice();
+  const repaired=indices.near.subarray(indices.near.length-6336);
+  const body=geometry.groups[0];
+  let at=0;
+  for(let i=0;i<stableIndex.length;i+=3){
+    const a=stableIndex[i],b=stableIndex[i+1],c=stableIndex[i+2];
+    if(a!==b&&b!==c&&a!==c)continue;
+    if(i<body.start||i>=body.start+body.count||at>=repaired.length)
+      throw Error("Unexpected collapsed body face");
+    stableIndex.set(repaired.subarray(at,at+3),i);
+    at+=3;
   }
-  const near=surface(indices.near,geometry.groups.map(g=>[g.materialIndex,g.count]));
-  const far=surface(indices.far,farGroups);
-  const updateSurface=createContourDeformer(THREE,data,geometry,near,far);
+  if(at!==repaired.length)throw Error("Incomplete body index repair");
+  // Metadata-only geometry for texture rasterization and attribute generation.
+  // It is not substituted for g0 at draw time.
+  const near=new THREE.BufferGeometry();
+  near.attributes={...geometry.attributes};
+  near.setIndex(new THREE.BufferAttribute(stableIndex,1));
+  for(const g of geometry.groups)near.addGroup(g.start,g.count,g.materialIndex);
   // Independent illustrative material, lit from the actual skin colour and
   // tangent-space relief rather than a fixed, nearly black rim palette.
   const material = new THREE.ShaderMaterial({
@@ -136,5 +138,5 @@ export function createFigure(THREE, data, geometry, farGroups, originals) {
         #include <colorspace_fragment>
       }`
   });
-  return {near,far,updateSurface,material:[material,...originals.slice(1)]};
+  return {near,material:[material,...originals.slice(1)]};
 }
