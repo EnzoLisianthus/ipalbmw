@@ -14,7 +14,9 @@ The parent repository's existing index.html is untouched. This experiment is ind
 
 ## Appearance
 
-The Body section includes a clothing visibility switch and the Light exposure slider. The default studio lighting uses a brighter environment fill and softer key shadows. The original skin/cloth rendering is retained; switching garments off also disables the garment shadow and coverage treatment. The original view defaults to clothes on.
+Body has independent Brightness (exposure 70–185%) and Contrast (50–160%) controls. Reset light restores 114% and 100% respectively. Contrast is applied only to the WebGL canvas.
+
+Clothes defaults to on. With Clothes off, the body and face use a shared illustrated shader. The body reuses the simulated vertex positions and normals. For this build, 2,112 collapsed triangles are replaced with corresponding faces from the physics surface. Both near and distant rendering use the same restored faces and the full vertex simulation stays active while the garment is off. The original clothed model and data files are preserved.
 
 ## Touch Lab
 
