@@ -1,3 +1,4 @@
+import {createContourDeformer} from "./contour-deform.js?v=1";
 // Index repair for the archived rig. No replacement vertex positions or skin weights.
 // Resolve UV splits per face, preserving the existing body texture atlas.
 export function completeSurface({rest, bSrc, bIdx, bUv, bodyFar, tri}) {
@@ -81,38 +82,59 @@ export function createFigure(THREE, data, geometry, farGroups, originals) {
     g.addGroup(end,index.length-end,groups[0][0]);
     return g;
   }
+  const near=surface(indices.near,geometry.groups.map(g=>[g.materialIndex,g.count]));
+  const far=surface(indices.far,farGroups);
+  const updateSurface=createContourDeformer(THREE,data,geometry,near,far);
+  // Independent illustrative material, lit from the actual skin colour and
+  // tangent-space relief rather than a fixed, nearly black rim palette.
   const material = new THREE.ShaderMaterial({
-    name:"Illustrated figure",
+    name:"Force shader — soft studio",
+    uniforms:{
+      uSkinMap:{value:originals[0].map},
+      uReliefMap:{value:originals[0].normalMap}
+    },
     vertexShader:`
       varying vec3 vN;
       varying vec3 vView;
+      varying vec2 vSkinUV;
       void main(){
         vec4 pos = modelViewMatrix * vec4(position,1.);
         vN = normalMatrix * normal;
         vView = -pos.xyz;
+        vSkinUV=uv;
         gl_Position = projectionMatrix * pos;
       }`,
     fragmentShader:`
+      uniform sampler2D uSkinMap,uReliefMap;
       varying vec3 vN;
       varying vec3 vView;
+      varying vec2 vSkinUV;
       void main(){
         vec3 n=normalize(vN), v=normalize(vView);
-        float light=dot(n,normalize(vec3(-.46,.68,.61)));
-        float a=clamp(dot(n,v),0.,1.);
-        float w=max(fwidth(light)*.7,.025);
-        vec3 c=mix(vec3(.115,.042,.065),vec3(.335,.135,.12),smoothstep(-.28-w,-.28+w,light));
-        c=mix(c,vec3(.65,.315,.205),smoothstep(.19-w,.19+w,light));
-        c=mix(c,vec3(.94,.615,.406),smoothstep(.74-w,.74+w,light));
-        c+=vec3(.36,.23,.16)*pow(1.-a,3.)*max(0.,n.x);
-        c=mix(vec3(.055,.022,.036),c,smoothstep(.035,.18,a));
-        gl_FragColor=vec4(c,1.);
+        vec3 p=-vView;
+        vec3 px=dFdx(p),py=dFdy(p);
+        vec2 ux=dFdx(vSkinUV),uy=dFdy(vSkinUV);
+        vec3 a=cross(py,n),b=cross(n,px);
+        vec3 t=a*ux.x+b*uy.x,bt=a*ux.y+b*uy.y;
+        float mag=max(dot(t,t),dot(bt,bt));
+        vec3 relief=texture2D(uReliefMap,vSkinUV).rgb;
+        if(mag>1.e-16){
+          vec2 slopes=(relief.rg*255.-128.)/127.;
+          n=normalize(n+(t*slopes.x+bt*slopes.y)*inversesqrt(mag));
+        }
+        vec3 key=normalize(vec3(-.46,.68,.61));
+        float diffuse=max(dot(n,key),0.);
+        float fill=max(dot(n,normalize(vec3(.62,.16,.77))),0.);
+        float bands=.5*diffuse+.5*smoothstep(.12,.84,diffuse);
+        float rim=pow(1.-max(dot(n,v),0.),3.)*max(n.x,0.);
+        vec3 skin=texture2D(uSkinMap,vSkinUV).rgb;
+        float openness=mix(.82,1.,relief.b);
+        vec3 color=skin*(.48+.43*bands+.20*fill)*openness;
+        color+=skin*.09*rim;
+        gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  return {
-    near:surface(indices.near,geometry.groups.map(g=>[g.materialIndex,g.count])),
-    far:surface(indices.far,farGroups),
-    material:[material,...originals.slice(1)]
-  };
+  return {near,far,updateSurface,material:[material,...originals.slice(1)]};
 }

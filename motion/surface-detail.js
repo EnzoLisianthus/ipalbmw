@@ -1,4 +1,4 @@
-// Local diffuse texture refinement for the previously covered surface.
+// Local diffuse and signed normal-slope refinement for the previously covered surface.
 // The original texture, skin weights and vertex topology are not overwritten.
 const clamp01=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp01(x);return x*x*(3-2*x);};
@@ -74,7 +74,39 @@ export function applySkinDetail(pixels,width,height,mask,size){
   return changed;
 }
 
-export function createCoveredSkinDetail(THREE,source,data,geometry,image=source.image){
+// Analytic slopes of a deterministic, smooth height field. The archive
+// encodes signed tangent slopes in R/G and ambient openness in B. Do not
+// convert this packed texture into a conventional RGB normal map.
+function gradient(x,y,cell,seed){
+  const a=Math.floor(x/cell),b=Math.floor(y/cell);
+  const fx=x/cell-a,fy=y/cell-b,u=smooth(fx),v=smooth(fy);
+  const p=hash(a,b,seed),q=hash(a+1,b,seed),r=hash(a,b+1,seed),s=hash(a+1,b+1,seed);
+  return [(q-p+(s-r-q+p)*v)*6*fx*(1-fx),
+          (r-p+(s-q-r+p)*u)*6*fy*(1-fy)];
+}
+export function applyReliefDetail(pixels,width,height,mask,size,flipY){
+  const scale=width/2048;
+  let changed=0;
+  for(let y=0;y<height;y++){
+    const my=Math.min(size-1,Math.floor(y*size/height));
+    for(let x=0;x<width;x++){
+      const mx=Math.min(size-1,Math.floor(x*size/width)),i=4*(y*width+x);
+      const weight=mask[4*(my*size+mx)+3]/255;
+      if(weight<.01)continue;
+      const w=weight*(1-smooth((Math.hypot(pixels[i]-128,pixels[i+1]-128)-3)/14));
+      if(w<.01)continue;
+      const a=gradient(x/scale,y/scale,3.2,24957),b=gradient(x/scale,y/scale,8.5,34157);
+      const dx=Math.max(-12,Math.min(12,10*a[0]+4*b[0]));
+      const dy=Math.max(-12,Math.min(12,10*a[1]+4*b[1]));
+      pixels[i]+=w*dx;pixels[i+1]+=w*dy*(flipY?-1:1);
+      // Preserve ambient openness and alpha exactly.
+      changed++;
+    }
+  }
+  return changed;
+}
+
+export function createCoveredSkinDetail(THREE,source,data,geometry,image=source.image,relief=false){
   const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
   if(!width||!height)throw Error("Body texture not ready");
   const size=Math.min(1024,width,height);
@@ -84,7 +116,8 @@ export function createCoveredSkinDetail(THREE,source,data,geometry,image=source.
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(image,0,0,width,height);
   const frame=ctx.getImageData(0,0,width,height);
-  applySkinDetail(frame.data,width,height,mask,size);
+  if(relief)applyReliefDetail(frame.data,width,height,mask,size,source.flipY);
+  else applySkinDetail(frame.data,width,height,mask,size);
   ctx.putImageData(frame,0,0);
   const map=new THREE.CanvasTexture(canvas);
   // Keep original sampling and colour space, but do not share the source
@@ -92,19 +125,28 @@ export function createCoveredSkinDetail(THREE,source,data,geometry,image=source.
   for(const key of ["mapping","channel","wrapS","wrapT","magFilter","minFilter","anisotropy","generateMipmaps","premultiplyAlpha","flipY","unpackAlignment","colorSpace","rotation","matrixAutoUpdate"])map[key]=source[key];
   map.offset.copy(source.offset);map.repeat.copy(source.repeat);
   map.center.copy(source.center);map.matrix.copy(source.matrix);
-  map.name="Covered surface diffuse detail";
+  map.name=relief?"Covered surface packed relief detail":"Covered surface diffuse detail";
   map.needsUpdate=true;
   return map;
 }
 
 // The archive disposes the CPU image from its GPU-backed Texture on upload.
 // A newly decoded temporary texture is owned here and never sent to WebGL.
-export async function loadCoveredSkinDetail(THREE,loader,source,data,geometry){
+export async function loadCoveredSkinDetail(THREE,loader,source,data,geometry,relief=false){
   const decoded=await loader.loadAsync(source.name);
   try{
     if(decoded.flipY!==source.flipY)throw Error("Body texture orientation changed");
-    return createCoveredSkinDetail(THREE,source,data,geometry,decoded.image);
+    return createCoveredSkinDetail(THREE,source,data,geometry,decoded.image,relief);
   }finally{
     decoded.dispose();
   }
+}
+
+// Decode sequentially to keep peak memory lower, especially on iOS.
+export async function loadCoveredSurfaceDetail(THREE,loader,diffuse,relief,data,geometry){
+  const map=await loadCoveredSkinDetail(THREE,loader,diffuse,data,geometry);
+  try{
+    const normalMap=await loadCoveredSkinDetail(THREE,loader,relief,data,geometry,true);
+    return {map,normalMap};
+  }catch(error){map.dispose();throw error;}
 }
