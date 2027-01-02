@@ -1,22 +1,23 @@
 // Garment-independent donor shape correction applied only to the freshly
 // gathered high-resolution render arrays. No replacement geometry or GPU
 // attributes; the source pose, skeleton, mesh topology and physics stay intact.
-import {donorContour} from "./donor-contour.js?v=3";
+import {donorContour} from "./donor-contour.js?v=4";
 export function createDonorDeformer(data,index){
   const src=data.bSrc,vCount=data.rest.length/3;
-  if(donorContour.mode!=="skinned-z" || vCount!==donorContour.vertexCount)throw Error("Donor contour asset mismatch");
-  const offsets=new Float32Array(vCount);
-  for(const [i,n] of donorContour.offsets){
-    if(!Number.isInteger(i)||i<0||i>=vCount||!Number.isFinite(n)||Math.abs(n*donorContour.unit)>donorContour.maxOffset+1e-6)throw Error("Invalid donor offset");
-    offsets[i]=n*donorContour.unit;
+  if(donorContour.mode!=="skinned-xyz" || vCount!==donorContour.vertexCount)throw Error("Donor contour asset mismatch");
+  const offsets=new Float32Array(3*vCount),active=new Uint8Array(vCount);
+  for(const [i,dx,dy,dz] of donorContour.offsets){
+    if(!Number.isInteger(i)||i<0||i>=vCount||![dx,dy,dz].every(Number.isFinite)||Math.hypot(dx,dy,dz)*donorContour.unit>donorContour.maxOffset+1e-6)throw Error("Invalid donor offset");
+    const at=3*i;
+    offsets[at]=dx*donorContour.unit;offsets[at+1]=dy*donorContour.unit;offsets[at+2]=dz*donorContour.unit;active[i]=1;
   }
   const {skinI,skinW}=data;
   if(skinI.length!==5*vCount||skinW.length!==skinI.length)throw Error("Donor skin weight mismatch");
   const moved=[],affected=new Uint8Array(vCount);
-  for(let i=0;i<src.length;i++)if(offsets[src[i]])moved.push(i);
+  for(let i=0;i<src.length;i++)if(active[src[i]])moved.push(i);
   for(let i=0;i<index.length;i+=3){
     const a=src[index[i]],b=src[index[i+1]],c=src[index[i+2]];
-    if(offsets[a]||offsets[b]||offsets[c])affected[a]=affected[b]=affected[c]=1;
+    if(active[a]||active[b]||active[c])affected[a]=affected[b]=affected[c]=1;
   }
   const slot=new Int32Array(vCount).fill(-1);
   let count=0;for(let i=0;i<vCount;i++)if(affected[i])slot[i]=3*count++;
@@ -48,18 +49,21 @@ export function createDonorDeformer(data,index){
     }
     sum(before,p);
     for(const i of moved){
-      const j=3*i,v=src[i],d=offsets[v];
-      let x=0,y=0,z=1;
+      const j=3*i,v=src[i],at=3*v,dx=offsets[at],dy=offsets[at+1],dz=offsets[at+2];
+      let x=dx,y=dy,z=dz;
       if(matrices){
         x=0;y=0;z=0;let sum=0;
         for(let k=5*v;k<5*v+5;k++){
-          const at=12*skinI[k],w=skinW[k]/65535;
-          if(!w||at+10>=matrices.length)continue;
-          x+=w*matrices[at+2];y+=w*matrices[at+6];z+=w*matrices[at+10];sum+=w;
+          const m=12*skinI[k],w=skinW[k]/65535;
+          if(!w||m+10>=matrices.length)continue;
+          x+=w*(matrices[m]*dx+matrices[m+1]*dy+matrices[m+2]*dz);
+          y+=w*(matrices[m+4]*dx+matrices[m+5]*dy+matrices[m+6]*dz);
+          z+=w*(matrices[m+8]*dx+matrices[m+9]*dy+matrices[m+10]*dz);
+          sum+=w;
         }
-        if(sum>1e-8){x/=sum;y/=sum;z/=sum;}else{x=0;y=0;z=1;}
+        if(sum>1e-8){x/=sum;y/=sum;z/=sum;}else{x=dx;y=dy;z=dz;}
       }
-      p[j]+=d*x;p[j+1]+=d*y;p[j+2]+=d*z;
+      p[j]+=x;p[j+1]+=y;p[j+2]+=z;
     }
     sum(after,p);
     for(const i of normalVerts){
